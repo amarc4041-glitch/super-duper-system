@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rewards Zone - Admin</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+<style>
+body{font-family:'Inter',sans-serif;background:linear-gradient(135deg,#f0f4ff,#e0e7ff);margin:0;padding:0;min-height:100vh;}
+.container{max-width:900px;margin:auto;padding:1rem;}
+.card{background:white;border-radius:1rem;padding:1.5rem;margin-bottom:1rem;}
+.btn{padding:0.5rem 1rem;border-radius:0.5rem;font-weight:600;cursor:pointer;text-align:center;}
+.btn-primary{background:#3b82f6;color:white;}
+.btn-danger{background:#ef4444;color:white;}
+.hidden{display:none !important;}
+</style>
+</head>
+<body>
+<div class="container">
+    <div id="login-card" class="card">
+        <h1 class="text-2xl font-bold mb-4">Admin Login</h1>
+        <input type="password" id="admin-pass" placeholder="Enter password" class="w-full px-3 py-2 mb-2 border rounded">
+        <button id="login-btn" class="btn btn-primary w-full">Login</button>
+    </div>
+
+    <div id="admin-panel" class="hidden">
+        <div class="card">
+            <h2 class="text-xl font-bold mb-2">Add Task</h2>
+            <input type="text" id="task-name" placeholder="Task Name" class="w-full px-3 py-2 mb-2 border rounded">
+            <input type="number" id="task-amount" placeholder="Reward Amount" class="w-full px-3 py-2 mb-2 border rounded">
+            <input type="url" id="task-link" placeholder="Task Link" class="w-full px-3 py-2 mb-2 border rounded">
+            <button id="add-task" class="btn btn-primary w-full">Add Task</button>
+        </div>
+
+        <div class="card">
+            <h2 class="text-xl font-bold mb-2">Tasks List</h2>
+            <div id="tasks-list"></div>
+        </div>
+
+        <div class="card">
+            <h2 class="text-xl font-bold mb-2">Withdrawals</h2>
+            <div id="withdrawals-list"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Admin password
+const ADMIN_PASS = "AMAR12";
+
+// Check login
+document.getElementById('login-btn').addEventListener('click',()=>{
+    if(document.getElementById('admin-pass').value===ADMIN_PASS){
+        document.getElementById('login-card').classList.add('hidden');
+        document.getElementById('admin-panel').classList.remove('hidden');
+        loadTasks();
+        loadWithdrawals();
+    } else { alert('Wrong password!'); }
+});
+
+// Task Management
+let tasks = JSON.parse(localStorage.getItem('rz_tasks')) || {};
+
+function loadTasks(){
+    const list=document.getElementById('tasks-list');
+    list.innerHTML='';
+    Object.keys(tasks).forEach(key=>{
+        const t=tasks[key];
+        const div=document.createElement('div');
+        div.className='mb-2 p-2 flex justify-between items-center bg-blue-50 rounded';
+        div.innerHTML=`<span>${t.name} - ₹${t.amount}</span>
+        <div>
+        <button class="btn btn-primary edit-btn" data-id="${key}">Edit</button>
+        <button class="btn btn-danger del-btn" data-id="${key}">Delete</button>
+        </div>`;
+        div.querySelector('.edit-btn').addEventListener('click',()=>editTask(key));
+        div.querySelector('.del-btn').addEventListener('click',()=>deleteTask(key));
+        list.appendChild(div);
+    });
+}
+
+function saveTasks(){ localStorage.setItem('rz_tasks',JSON.stringify(tasks)); loadTasks(); }
+
+document.getElementById('add-task').addEventListener('click',()=>{
+    const name=document.getElementById('task-name').value.trim();
+    const amount=parseInt(document.getElementById('task-amount').value);
+    const link=document.getElementById('task-link').value.trim();
+    if(!name||!amount||!link){ alert('Enter all fields'); return; }
+    const key='t'+Date.now();
+    tasks[key]={name,amount,link};
+    saveTasks();
+    document.getElementById('task-name').value='';
+    document.getElementById('task-amount').value='';
+    document.getElementById('task-link').value='';
+});
+
+// Edit & Delete
+function editTask(key){
+    const newName=prompt('Task Name:',tasks[key].name);
+    const newAmount=parseInt(prompt('Reward Amount:',tasks[key].amount));
+    const newLink=prompt('Task Link:',tasks[key].link);
+    if(newName&&newAmount&&newLink){ tasks[key]={name:newName,amount:newAmount,link:newLink}; saveTasks(); }
+}
+function deleteTask(key){ if(confirm('Delete this task?')){ delete tasks[key]; saveTasks(); } }
+
+// Withdrawal Requests
+function loadWithdrawals(){
+    const list=document.getElementById('withdrawals-list');
+    list.innerHTML='';
+    const users=JSON.parse(localStorage.getItem('rz_user')) || {withdrawals:[]};
+    const allUsers=[users]; // for demo only single user
+    allUsers.forEach(u=>{
+        u.withdrawals.forEach((w,i)=>{
+            if(!w.status){
+                const div=document.createElement('div');
+                div.className='mb-2 p-2 flex justify-between items-center bg-green-50 rounded';
+                div.innerHTML=`<span>UPI: ${w.upi} - ₹${w.amount}</span>
+                <div>
+                <button class="btn btn-primary accept">Accept</button>
+                <button class="btn btn-danger reject">Reject</button>
+                </div>`;
+                div.querySelector('.accept').addEventListener('click',()=>{
+                    w.status='Accepted'; localStorage.setItem('rz_user',JSON.stringify(u)); loadWithdrawals();
+                    alert('Withdrawal Accepted');
+                });
+                div.querySelector('.reject').addEventListener('click',()=>{
+                    w.status='Rejected'; localStorage.setItem('rz_user',JSON.stringify(u)); loadWithdrawals();
+                    alert('Withdrawal Rejected');
+                });
+                list.appendChild(div);
+            }
+        });
+    });
+}
+</
